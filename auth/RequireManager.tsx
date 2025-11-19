@@ -3,20 +3,34 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/auth/useAuth";
+import AccessDenied from "@/components/AccessDenied";
 
 export default function RequireManager({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const router = useRouter();
 
+  // Redirect unauthenticated users
   useEffect(() => {
-    if (!user) router.replace("/login");
-    else if (user.role !== "MANAGER") router.replace("/");
-  }, [user, router]);
+    if (!loading && !user) {
+      router.replace("/login");
+    }
+  }, [loading, user, router]);
 
-  if (!user || user.role !== "MANAGER") return null;
+  // ⏳ Still loading auth state → avoid flicker
+  if (loading) return null;
+
+  // ❌ Not logged in → allow redirect to happen
+  if (!user) return null;
+
+  // ❌ Logged in but not a manager → show access denied page
+  if (user.role !== "MANAGER") {
+    return <AccessDenied />;
+  }
+
+  // ✅ Authorized
   return <>{children}</>;
 }
